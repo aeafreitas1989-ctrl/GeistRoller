@@ -23,6 +23,9 @@ const effectType = (entry, collection) => collection === 'conditions'
     ? (entry?.type === 'tilt' || String(entry?.group || '').startsWith('tilt-') ? 'Tilt' : 'Condition')
     : (entry?.kind === 'spell' ? 'Spell' : 'Effect');
 const entries = x => Array.isArray(x) ? x : [];
+// Only durations that the game clock, turn counter or scene boundary can track.
+const isProgressEffect = effect => isCalendarEffect(effect) ||
+    effect?.tracking_mode === 'turn' || isSceneDurationEffect(effect);
 const isAbyssalTaintName = e => String(e?.definition_key||e?.name||'').trim().toLowerCase()==='abyssal taint';
 const activationKey = e => e?.id != null ? 'id:'+e.id : JSON.stringify([e?.definition_key||nameOf(e),e?.type,e?.group,e?.target_type,e?.target_id,e?.origin]);
 const stampIncoming = (incoming, previous, tracker) => {
@@ -63,7 +66,7 @@ export const prepareTimeTransition = (current, patch, options = {}) => {
             // Future activations stay stored but cannot trigger expiration or lapse rewards.
             if (isEffectNotStarted(e,after)) {retained.push(e);continue;}
             const key=identity(e);
-            if ((previousActive.has(key)||(isCondition&&finalize&&!e.clock_archived)) && !seenExpired.has(key)) {
+            if (isProgressEffect(e) && (previousActive.has(key)||(isCondition&&finalize&&!e.clock_archived)) && !seenExpired.has(key)) {
                 expired.push({name:nameOf(e),type:effectType(e,field),...getEffectDateLabels(e)});seenExpired.add(key);
             }
             if (isCondition) {
@@ -96,16 +99,17 @@ export const prepareTimeTransition = (current, patch, options = {}) => {
         }
         retained=retainRecentCalendarEffects(retained,after,{pendingLapse:e=>isCondition&&current.character_type==='mage'&&isAbyssalCondition(e)&&isPendingClockLapse(e,after)});
         if(retained.length!==raw.length || Object.hasOwn(patch,field) || retained.some((e,i)=>e!==raw[i]))cleaned[field]=retained;
-        for(const e of retained)if(!isEffectExpired(e,after))active.push({name:nameOf(e),type:effectType(e,field),remaining:remainingEffectLabel(e,after),...getEffectDateLabels(e)});
+        for(const e of retained)if(isProgressEffect(e)&&!isEffectExpired(e,after))active.push({name:nameOf(e),type:effectType(e,field),remaining:remainingEffectLabel(e,after),...getEffectDateLabels(e)});
     }
     const healing = options.healing || {};
     const healed = woundLines(healing.healedByType);
     if (!healed.length && healing.healed > 0) healed.push({name:healing.healed+' Health wound'+(healing.healed===1?'':'s')});
-    const remaining = getRemainingWoundGroups(
+    const woundGroups = getRemainingWoundGroups(
         patch.health_boxes ?? healing.boxes ?? current.health_boxes ?? [],
         patch.natural_healing ?? healing.recovery ?? current.natural_healing,
         after,
-    ).map(wound => ({
+    );
+    const remaining = woundGroups.map(wound => ({
         name: wound.count+' '+wound.kind[0].toUpperCase()+wound.kind.slice(1),
         remaining: wound.reason || formatElapsedMinutes(wound.remainingMs/60000),
     }));
@@ -121,7 +125,10 @@ export const prepareTimeTransition = (current, patch, options = {}) => {
     const willpower = options.kind === 'sleep' ? Math.max(0, (Number(patch.willpower)||0)-(Number(current.willpower)||0)) : 0;
     const kind = options.kind || (forward ? 'clock' : 'expiry');
     const elapsed = kind === 'turn' ? '1 turn' : kind === 'scene' ? 'Scene ended' : kind === 'combat' ? 'Combat ended' : forward ? formatElapsedMinutes((to-from)/60000) : '—';
-    const show = forward || expired.length > 0 || healed.length > 0 || damage.length > 0 || willpower > 0 || (['turn','scene','combat'].includes(kind) && active.length > 0);
+    const hasHealingCountdown = woundGroups.some(wound => Number.isFinite(wound.remainingMs) && wound.remainingMs > 0);
+    const show = expired.length > 0 || healed.length > 0 || damage.length > 0 || willpower > 0 ||
+        (forward && (active.length > 0 || hasHealingCountdown)) ||
+        (['turn','scene','combat'].includes(kind) && active.length > 0);
     const clockLabel = tracker => formatGameDateTime(getGameTimestamp(tracker)) || 'Clock unset';
     return {cleaned, summary: show ? {characterId:current.id, characterName:current.name, kind, from:clockLabel(before), to:clockLabel(after), elapsed, expired, healed, remaining, remainingDeadlines, damage, willpower, active} : null};
 };
