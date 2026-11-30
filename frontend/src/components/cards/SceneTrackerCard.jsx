@@ -1,4 +1,4 @@
-import { getGameTimestamp, getRawGameTimestamp, isGameClockBehind, formatGameDateTime } from "../../utils/effectDuration";
+import { getGameTimestamp, isGameClockBehind, formatGameDateTime } from "../../utils/effectDuration";
 import { Clock3, Cloud, Thermometer, Leaf, Wind, Gauge, Droplets, MapPin, Building2, ShieldCheck, } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,8 +60,6 @@ export const SceneTrackerCard = ({
     getTemperatureCondition,
 }) => {
     const commitClock = updates => {
-        const old=getGameTimestamp(sceneTracker), next=getRawGameTimestamp({...sceneTracker,...updates});
-        if (old!==null && next!==null && next>old && !window.confirm('Advance game time from '+formatGameDateTime(old)+' to '+formatGameDateTime(next)+'? Timed spells and Conditions follow the selected date and time (five recent expired records each). Healing, damage and resource changes are not reversed by changing the clock.')) return false;
         void updateSceneTracker(updates);
         return true;
     };
