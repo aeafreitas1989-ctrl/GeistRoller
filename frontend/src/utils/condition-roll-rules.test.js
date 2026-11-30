@@ -38,3 +38,13 @@ test('Inspired preserves failures and lowers exceptional threshold to 3',()=>{
 test('Broken creates higher penalty for Intimidation',()=>{
   expect(getConditionRollModifiers({conditions:conditions('Broken'),rollType:'attr-skill',primaryAttr:'presence',skill:'intimidation'}).modifier).toBe(-5);
 });
+
+
+test('Inspired is offered after a relevant action without a pre-roll selection',()=>{
+  const base={successes:3,is_exceptional:false,is_dramatic_failure:false};
+  expect(getPostRollConditionChoices({conditions:conditions('Inspired'),rollType:'attr-skill',result:base})).toEqual(['Inspired']);
+  expect(getPostRollConditionChoices({conditions:conditions('Inspired'),rollType:'attr-attr',result:{...base,successes:0}})).toEqual(['Inspired']);
+  expect(getPostRollConditionChoices({conditions:[{name:'Inspired',status:'expired'}],result:base})).toEqual([]);
+  expect(getPostRollConditionChoices({conditions:conditions('Inspired','Informed','Steadfast'),rollType:'attr-skill',nonCombatInformed:true,result:{...base,successes:0,is_dramatic_failure:true}})).toEqual(['Inspired']);
+  expect(applyInspiredCondition({...base,successes:0,is_dramatic_failure:true}).is_dramatic_failure).toBe(true);
+});

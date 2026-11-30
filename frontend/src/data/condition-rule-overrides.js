@@ -211,8 +211,8 @@ export const CONDITION_RULE_OVERRIDES = {
     "source_citation": "CoD 2e, Conditions, p. 289"
   },
   "Inspired": {
-    "effect": "Before a relevant roll, regain 1 Willpower and reduce the exceptional-success threshold from 5 successes to 3.",
-    "resolution": "Invoke this benefit before rolling.",
+    "effect": "On a relevant action, regain 1 Willpower and reduce the exceptional-success threshold from 5 successes to 3.",
+    "resolution": "Use this benefit on a relevant action.",
     "source_citation": "CoD 2e, Conditions, p. 289"
   },
   "Lawbreaker": {

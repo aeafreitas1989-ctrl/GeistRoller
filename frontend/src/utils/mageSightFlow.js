@@ -1,3 +1,13 @@
+import { getRawGameTimestamp, startTimedEffect } from './effectDuration';
+
+export const startMageSight = (effect, gnosis, tracker) => {
+    if (getRawGameTimestamp(tracker) === null) return null;
+    const minutes = Math.max(1, Math.min(10, Math.floor(Number(gnosis) || 1)));
+    return startTimedEffect({...effect, duration:minutes+' minute'+(minutes===1?'':'s'), mage_sight_extended:false, status:'active'},tracker);
+};
+export const extendMageSightToScene = effect => ({...effect, mage_sight_extended:true,
+    duration:'Scene', scene_duration:true, tracking_mode:'scene', expires_at:null, clock_review:false, status:'active'});
+
 // Pure Scrutiny tracker: allocate successes to Opacity layers. Exceptional
 // results can carry excess successes forward to later layers.
 export const applyScrutinySuccesses = (rolled, layers, startingOpacity, carryRemainder = false) => {

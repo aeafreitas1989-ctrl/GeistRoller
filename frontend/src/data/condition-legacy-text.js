@@ -214,6 +214,7 @@ export const LEGACY_CONDITION_TEXT = {
     "After making a relevant, non-combat Skill roll, resolve Informed to upgrade a failure to one success, or an ordinary success to an exceptional success. It does not alter an existing dramatic failure."
   ],
   "Inspired": [
+    "Before a relevant roll, regain 1 Willpower and reduce the exceptional-success threshold from 5 successes to 3.",
     "Before a roll relating to the inspiration, resolve Inspired. Regain 1 Willpower and reduce the threshold for exceptional success on that roll from 5 successes to 3. Failure remains failure."
   ],
   "Intoxicated": [

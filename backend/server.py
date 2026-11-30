@@ -18,6 +18,7 @@ from database import client, db
 from dice_engine import resolve_dice_roll
 from time_effect_retention import retain_unexpired_effects, preserve_clock_checkpoint, stamp_new_effects
 from condition_expiry_review import review_scene_conditions
+from mage_sight_duration import normalize_mage_sight_durations
 from calendar_effect_history import retain_spell_history
 from rules_validation import validate_rule_bounded_fields
 from character_sync import CharacterSummary, CHARACTER_SUMMARY_PROJECTION
@@ -367,6 +368,7 @@ async def update_character(character_id: str, input: CharacterUpdate, include_xp
                 if lapse_reason:
                     reason = lapse_reason
             else:
+                source = normalize_mage_sight_durations(source, update_data.get("gnosis", previous.get("gnosis")), tracker)
                 retained = retain_spell_history(source, tracker)
             if retained != previous.get(field, []) or field in update_data:
                 update_data[field] = retained
@@ -527,14 +529,14 @@ async def remove_retired_character_data():
     await db.characters.update_many({"exploration_map": {"$exists": True}}, {"$unset": {"exploration_map": ""}})
     async for record in db.characters.find(
         {"$or": [{"active_spells.0": {"$exists": True}}, {"conditions.0": {"$exists": True}}]},
-        {"active_spells": 1, "conditions": 1, "scene_tracker": 1, "character_type": 1, "updated_at": 1, "experience": 1, "arcane_experience": 1, "beats": 1, "arcane_beats": 1},
+        {"active_spells": 1, "conditions": 1, "scene_tracker": 1, "gnosis": 1, "character_type": 1, "updated_at": 1, "experience": 1, "arcane_experience": 1, "beats": 1, "arcane_beats": 1},
     ):
         for field in ("active_spells", "conditions"):
             source = record.get(field, [])
             if field == "conditions":
                 retained, gained, reason = review_scene_conditions(source, record.get("scene_tracker"), record)
             else:
-                retained, gained, reason = retain_spell_history(source, record.get("scene_tracker")), {}, ""
+                retained, gained, reason = retain_spell_history(normalize_mage_sight_durations(source, record.get("gnosis"), record.get("scene_tracker")), record.get("scene_tracker")), {}, ""
             if retained != source:
                 changes = {field: retained, **gained}
                 operations = {"$set": changes}

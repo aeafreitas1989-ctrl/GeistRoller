@@ -8,7 +8,9 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import { applyScrutinySuccesses } from '../../utils/mageSightFlow';
+import { applyScrutinySuccesses, startMageSight, extendMageSightToScene } from '../../utils/mageSightFlow';
+import { getRawGameTimestamp, getEffectTimer, isEffectExpired } from '../../utils/effectDuration';
+import { toast } from 'sonner';
 import { ARCANA, PATH_ARCANA } from "../../data/character-data";
 
 const MAGE_SIGHT_DESCRIPTIONS = {
@@ -38,6 +40,7 @@ const MageSightCard = ({
         rulingArcana.includes(arcanum) || legacyRulingArcanum === arcanum ? 0 : 1;
     const currentWillpower = activeCharacter?.willpower || 0;
     const activeSpells = activeCharacter?.active_spells || [];
+    const gameClock = activeCharacter?.scene_tracker || {};
 
     const activeArcana = activeMageSight
         ? (activeMageSight.arcanum || "")
@@ -144,12 +147,16 @@ const MageSightCard = ({
     const activateMageSight = async () => {
         if (!currentPath || rulingArcana.length === 0) return;
 
-        await onUpdateCharacter?.({
-            active_spells: [
-                ...activeSpells.filter((spell) => spell.effect_key !== "mage-sight"),
-                { ...buildMageSightEffect(rulingArcana), mage_sight_extended: false },
-            ],
+        const effect = buildMageSightEffect(rulingArcana);
+        if (getRawGameTimestamp(gameClock) === null) { toast.error("Set an in-game date and time before activating Mage Sight."); return; }
+        const saved = await onUpdateCharacter?.(latest => {
+            const spells = latest.active_spells || [];
+            if (spells.some(spell => spell.effect_key === "mage-sight" && !isEffectExpired(spell, latest.scene_tracker))) return {};
+            const timed = startMageSight(effect, latest.gnosis, latest.scene_tracker);
+            if (!timed) return {};
+            return { active_spells: [...spells, timed] };
         });
+        if (saved) { setScrutinyActive(false); setScrutinyLayers([]); }
     };
 
     const extendMageSight = async () => {
@@ -160,13 +167,12 @@ const MageSightCard = ({
         setExtendingMageSight(true);
         try {
             // Update cost and effect in one character save. Other active spells are untouched.
-            await onUpdateCharacter({
-                willpower: currentWillpower - 1,
-                active_spells: activeSpells.map((spell) =>
-                    spell.effect_key === "mage-sight"
-                        ? { ...spell, mage_sight_extended: true }
-                        : spell
-                ),
+            await onUpdateCharacter(latest => {
+                const spells = latest.active_spells || [];
+                const selected = spells.find(spell => spell.id === activeMageSight.id && spell.effect_key === "mage-sight");
+                if (!selected || selected.mage_sight_extended || isEffectExpired(selected, latest.scene_tracker) || Number(latest.willpower) < 1) return {};
+                return { willpower: Number(latest.willpower) - 1,
+                    active_spells: spells.map(spell => spell === selected ? extendMageSightToScene(spell) : spell) };
             });
         } finally {
             extendPendingRef.current = false;
@@ -184,16 +190,14 @@ const MageSightCard = ({
 
         await onUpdateCharacter?.({
             ...(manaCost > 0 ? { mana: currentMana - manaCost } : {}),
-            active_spells: [
-                ...activeSpells.filter((spell) => spell.effect_key !== "mage-sight"),
-                buildMageSightEffect(nextArcana),
-            ],
+            active_spells: activeSpells.map(spell => spell.id === activeMageSight.id && spell.effect_key === "mage-sight"
+                ? {...spell, ...buildMageSightEffect(nextArcana)} : spell),
         });
     };
 
     const deactivateMageSight = async () => {
         await onUpdateCharacter?.({
-            active_spells: activeSpells.filter((spell) => spell.effect_key !== "mage-sight"),
+            active_spells: activeSpells.filter((spell) => !(spell.id === activeMageSight.id && spell.effect_key === "mage-sight")),
         });
         setScrutinyActive(false);
         setScrutinyLayers([]);
@@ -345,7 +349,7 @@ const MageSightCard = ({
                                 className="h-7 px-2 text-[10px] border border-blue-800 text-blue-300 hover:bg-blue-950/30"
                                 onClick={extendMageSight}
                                 disabled={currentWillpower < 1 || extendingMageSight}
-                                title="Spend 1 Willpower to extend Mage Sight once for this activation"
+                                title="Spend 1 Willpower to maintain Active Mage Sight until End Scene"
                                 data-testid="extend-mage-sight-btn"
                             >
                                 Extend (1 WP)
@@ -369,13 +373,14 @@ const MageSightCard = ({
                         size="sm"
                         className="h-7 px-2 text-[10px] btn-secondary"
                         onClick={activateMageSight}
-                        disabled={!currentPath || rulingArcana.length === 0}
+                        disabled={!currentPath || rulingArcana.length === 0 || getRawGameTimestamp(gameClock) === null}
                     >
                         Activate
                     </Button>
                 )}
             </div>
 
+            {activeMageSight && <p className="text-xs text-teal-300" data-testid="mage-sight-timer">{getEffectTimer(activeMageSight,gameClock).label}</p>}
             {activeMageSight?.description && (
                 <div className="rounded-sm bg-zinc-900/40 border border-zinc-800 p-2">
                     <p className="text-xs text-zinc-300 whitespace-pre-line">

@@ -121,7 +121,6 @@ export const InlineDiceRoller = ({
     const [connectedRelevant, setConnectedRelevant] = useState(false);
     const [obsessionRelevant, setObsessionRelevant] = useState(false);
     const [informedRelevant, setInformedRelevant] = useState(false);
-    const [inspiredRelevant, setInspiredRelevant] = useState(false);
     const [expanded, setExpanded] = useState(false);
 
     const savedSpecialties = Array.isArray(getValue("specialties")) ? getValue("specialties") : [];
@@ -611,15 +610,7 @@ export const InlineDiceRoller = ({
             const originalConditionResult = { ...response.data };
             let conditionUsed = null;
             let chanceDieReplaced = false;
-            let inspiredUsed = false;
-            if (inspiredRelevant && hasCondition("Inspired") && typeof onUseRollCondition === "function") {
-                inspiredUsed = await onUseRollCondition("Inspired", { restoreWillpower: 1 });
-                if (inspiredUsed) {
-                    conditionUsed = "Inspired";
-                    response.data = applyInspiredCondition(response.data);
-                }
-            }
-            const postRollChoices = !inspiredUsed && typeof onUseRollCondition === "function"
+            const postRollChoices = typeof onUseRollCondition === "function"
                 ? getPostRollConditionChoices({
                     conditions: activeConditions, rollType, nonCombatInformed: informedRelevant,
                     result: response.data,
@@ -628,9 +619,11 @@ export const InlineDiceRoller = ({
                 const selected = await new Promise((resolve) => setPendingConditionChoice({
                     resolve, options: postRollChoices, successes: response.data.successes,
                 }));
-                if (selected && await onUseRollCondition(selected)) {
+                if (selected && await onUseRollCondition(selected, selected === "Inspired" ? { restoreWillpower: 1 } : {})) {
                     conditionUsed = selected;
-                    if (selected === "Steadfast" && isComputedChanceDie) {
+                    if (selected === "Inspired") {
+                        response.data = applyInspiredCondition(response.data);
+                    } else if (selected === "Steadfast" && isComputedChanceDie) {
                         chanceDieReplaced = true;
                         // Steadfast replaces a chance die with one REGULAR die;
                         // it does not automatically award one success.
@@ -776,7 +769,7 @@ export const InlineDiceRoller = ({
                         <DialogTitle className="pr-8 text-left text-lg leading-6">Use a Condition?</DialogTitle>
                         <DialogDescription className="pr-2 text-left text-sm leading-6 text-zinc-400 whitespace-normal break-words">
                             Original result: <span className="font-semibold text-zinc-200">{pendingConditionChoice?.successes || 0} {(pendingConditionChoice?.successes || 0) === 1 ? 'success' : 'successes'}</span>.
-                            <span className="block">Choose whether to expend a Condition to change this roll.</span>
+                            <span className="block">Choose an applicable Condition or keep the original roll.</span>
                         </DialogDescription>
                     </DialogHeader>
                     <div className="min-w-0 space-y-2" data-testid="condition-choice-options">
@@ -793,7 +786,9 @@ export const InlineDiceRoller = ({
                                     <span className="break-words text-xs font-normal leading-5 text-teal-100/85">
                                         {name === "Informed"
                                             ? "Upgrade a failure to success, or a success to exceptional success."
-                                            : isComputedChanceDie
+                                            : name === "Inspired"
+                                                ? "Relevant action: regain 1 Willpower; exceptional success on 3 successes."
+                                                : isComputedChanceDie
                                                 ? "Replace the failed chance die with one regular die; its result is not guaranteed."
                                                 : "Turn an ordinary failure into one success."}
                                     </span>
@@ -1284,7 +1279,7 @@ export const InlineDiceRoller = ({
                             {hasCondition("Connected") && <label className="flex items-center gap-2 text-[10px]"><input type="checkbox" checked={connectedRelevant} onChange={e=>setConnectedRelevant(e.target.checked)}/> Interacting with my Connected group (+2)</label>}
                             {hasCondition("Obsession") && <label className="flex items-center gap-2 text-[10px]"><input type="checkbox" checked={obsessionRelevant} onChange={e=>setObsessionRelevant(e.target.checked)}/> Roll directly pursues my Obsession (9-again)</label>}
                             {hasCondition("Informed") && rollType === "attr-skill" && <label className="flex items-center gap-2 text-[10px]"><input type="checkbox" checked={informedRelevant} onChange={e=>setInformedRelevant(e.target.checked)}/> Relevant non-combat Skill roll: offer Informed AFTER rolling</label>}
-                            {hasCondition("Inspired") && <label className="flex items-center gap-2 text-[10px]"><input type="checkbox" checked={inspiredRelevant} onChange={e=>setInspiredRelevant(e.target.checked)}/> Use Inspired on this relevant roll (+1 WP, exceptional at 3 successes)</label>}
+                            {hasCondition("Inspired") && <p className="text-[10px] text-zinc-500">Inspired: choose after rolling if the action relates to your inspiration.</p>}
                             {hasCondition("Steadfast") && <p className="text-[10px] text-zinc-500">Steadfast: option to turn an ordinary failure into 1 success after the roll.</p>}
                             {hasCondition("Shaken") && <p className="text-[10px] text-zinc-500">Shaken: no automatic penalty. To resolve, choose to fail an eligible roll BEFORE making it; use Resolve in Conditions.</p>}
                         </div>

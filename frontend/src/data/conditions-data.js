@@ -1239,9 +1239,9 @@ export const CONDITION_DEFINITIONS = {
       "Changeling",
       "Geist"
     ],
-    "description": "Before a relevant roll, regain 1 Willpower and reduce the exceptional-success threshold from 5 successes to 3.",
-    "effect": "Before a relevant roll, regain 1 Willpower and reduce the exceptional-success threshold from 5 successes to 3.",
-    "resolution": "Invoke this benefit before rolling.",
+    "description": "On a relevant action, regain 1 Willpower and reduce the exceptional-success threshold from 5 successes to 3.",
+    "effect": "On a relevant action, regain 1 Willpower and reduce the exceptional-success threshold from 5 successes to 3.",
+    "resolution": "Use this benefit on a relevant action.",
     "source_url": "https://anyflip.com/usqxr/yybn/basic/",
     "source_citation": "CoD 2e, Conditions, p. 289"
   },

@@ -33,11 +33,12 @@ export const getConditionRollModifiers = ({
 };
 
 export const getPostRollConditionChoices = ({ conditions = [], rollType = 'attr-attr', nonCombatInformed = false, result = null } = {}) => {
-  if (!result || result.is_dramatic_failure) return [];
+  if (!result) return [];
   const names = new Set((conditions || []).filter(c => c?.status !== 'expired').map(c => String(c.name || '').toLowerCase()));
   const options = [];
-  if (names.has('informed') && rollType === 'attr-skill' && nonCombatInformed) options.push('Informed');
-  if (names.has('steadfast') && Number(result.successes) === 0) options.push('Steadfast');
+  if (!result.is_dramatic_failure && names.has('informed') && rollType === 'attr-skill' && nonCombatInformed) options.push('Informed');
+  if (!result.is_dramatic_failure && names.has('steadfast') && Number(result.successes) === 0) options.push('Steadfast');
+  if (names.has('inspired') && ['attr-attr', 'attr-skill'].includes(rollType)) options.push('Inspired');
   return options;
 };
 
